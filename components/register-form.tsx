@@ -14,7 +14,8 @@ export function RegisterForm() {
       <div role="status" className="rounded-xl border border-accent/15 bg-accent-soft px-4 py-4 text-sm text-accent">
         <p className="font-medium">สมัครสำเร็จ กรุณายืนยันอีเมล</p>
         <p className="mt-1 text-accent/80">
-          ระบบส่งลิงก์ยืนยันไปที่ {state.values?.email} แล้ว เปิดลิงก์นั้นก่อน แล้วจึง
+          บริษัท {state.values?.company} เริ่มทดลองใช้ฟรี 7 วันแล้ว ระบบส่งลิงก์ยืนยันไปที่ {state.values?.email}{" "}
+          เปิดลิงก์นั้นก่อน แล้วจึง
           <Link href="/login" className="font-medium underline">
             เข้าสู่ระบบ
           </Link>
@@ -31,6 +32,17 @@ export function RegisterForm() {
         <input name="name" required autoComplete="name" defaultValue={state.values?.name} className="input" />
       </label>
       <label className="grid gap-1">
+        <span className="field-label">ชื่อบริษัท / ร้าน</span>
+        <input
+          name="company"
+          required
+          maxLength={200}
+          autoComplete="organization"
+          defaultValue={state.values?.company}
+          className="input"
+        />
+      </label>
+      <label className="grid gap-1">
         <span className="field-label">อีเมล</span>
         <input name="email" type="email" required autoComplete="username" defaultValue={state.values?.email} className="input" />
       </label>
@@ -43,7 +55,7 @@ export function RegisterForm() {
         <input name="confirm" type="password" required minLength={6} autoComplete="new-password" className="input" />
       </label>
       <button type="submit" disabled={pending} className="btn btn-primary mt-2 min-h-11 justify-center">
-        {pending ? "กำลังสมัคร…" : "สมัครใช้งาน"}
+        {pending ? "กำลังสมัคร…" : "สมัครและเริ่มทดลองใช้ฟรี 7 วัน"}
       </button>
     </form>
   );

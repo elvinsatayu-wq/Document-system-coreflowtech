@@ -4,6 +4,8 @@
 -- New project: SQL Editor -> New query -> paste this file -> Run.
 -- Existing project from before company separation: run
 -- supabase/migrations/001_company_isolation.sql first, then this file.
+-- Existing project from before the free trial: run
+-- supabase/migrations/002_free_trial.sql (it is self-contained).
 -- It is safe to run again; it does not drop existing data.
 --
 -- Security model
@@ -19,6 +21,14 @@
 --     only, in menu "ผู้ใช้งาน" (approve, set role and company, create companies). A super
 --     admin has no company and cannot be given one, so it never sees any company's data.
 --     The flag can only be changed here in SQL, not through the app or the API.
+--   * Subscription (companies.subscription_status): 'trial' until trial_ends_at (7 days
+--     after the company is created), 'active' once paid, or 'expired'. A company whose
+--     trial has ended, or that is 'expired', is read only: its accounts still see all
+--     their data but cannot create, edit or delete anything (app_can_write()). Only the
+--     super admin changes the status (set_company_subscription).
+--   * Sign-up with a company name (raw_user_meta_data.company_name) creates that company
+--     on a 7-day trial and makes the new account its admin straight away, no approval.
+--     Sign-up without one stays pending as before.
 --   * The anon (not signed in) role cannot read or write anything.
 --   * Documents, billing notes, receipts and tax invoices are only written through the
 --     functions below, so numbering, totals and status rules cannot be bypassed through
@@ -52,6 +62,10 @@ create table if not exists public.companies (
   bank_account_no   text,
   -- VAT registered: receipts are issued as ใบเสร็จรับเงิน/ใบกำกับภาษี.
   vat_registered    boolean not null default true,
+  -- Free trial / paid plan; see app_can_write(). Changed by the super admin only.
+  subscription_status text not null default 'trial'
+    constraint companies_subscription_status_check check (subscription_status in ('trial', 'active', 'expired')),
+  trial_ends_at     timestamptz not null default now() + interval '7 days',
   created_at        timestamptz not null default now()
 );
 
@@ -90,6 +104,33 @@ create or replace function public.is_super_admin() returns boolean
 language sql stable security definer set search_path = public, pg_temp
 as $$ select coalesce((select is_super_admin from public.profiles where id = auth.uid()), false) $$;
 
+/**
+ * The signed-in account's company may still change data: paid ('active'), or on a trial
+ * that has not ended. Expired companies are read only. False without a company.
+ */
+create or replace function public.app_can_write() returns boolean
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.companies c
+    where c.id = public.app_company()
+      and (c.subscription_status = 'active'
+           or (c.subscription_status = 'trial' and c.trial_ends_at > now()))
+  )
+$$;
+
+/** Raises the "trial over" business error when the company is read only. */
+create or replace function public.require_can_write() returns void
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+begin
+  if not public.app_can_write() then
+    raise exception 'ช่วงทดลองใช้ฟรีหรืออายุการใช้งานหมดแล้ว ดูข้อมูลเดิมได้แต่สร้างหรือแก้ไขไม่ได้ กรุณาติดต่อทางเพจเพื่อเปิดใช้งานต่อ';
+  end if;
+end $$;
+
+-- Every function that writes business data calls one of these two, so both also stop
+-- writes once the company's trial or plan has expired.
 create or replace function public.require_member() returns void
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
@@ -97,6 +138,7 @@ begin
   if not public.is_member() then
     raise exception 'ไม่มีสิทธิ์ทำรายการนี้ กรุณาติดต่อผู้ดูแลระบบ';
   end if;
+  perform public.require_can_write();
 end $$;
 
 create or replace function public.require_admin() returns void
@@ -106,6 +148,7 @@ begin
   if not public.is_admin() then
     raise exception 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่ทำรายการนี้ได้';
   end if;
+  perform public.require_can_write();
 end $$;
 
 create or replace function public.require_super_admin() returns void
@@ -117,21 +160,32 @@ begin
   end if;
 end $$;
 
-/** Creates the profile of a new auth user. The very first account becomes the super admin. */
+/**
+ * Creates the profile of a new auth user. The very first account becomes the super admin.
+ * Later accounts that sign up with a company name get that company on a 7-day free trial
+ * and become its admin right away; without a company name they wait for approval.
+ */
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 declare
   v_first boolean;
+  v_company_name text := left(btrim(coalesce(new.raw_user_meta_data ->> 'company_name', '')), 200);
+  v_company uuid;
 begin
   perform pg_advisory_xact_lock(hashtext('profiles_first_admin'));
   v_first := not exists (select 1 from public.profiles where is_super_admin);
-  insert into public.profiles (id, email, full_name, role, is_super_admin)
+  if not v_first and v_company_name <> '' then
+    -- Column defaults start the trial: subscription_status 'trial', trial_ends_at now() + 7 days.
+    insert into public.companies (name) values (v_company_name) returning id into v_company;
+  end if;
+  insert into public.profiles (id, email, full_name, role, company_id, is_super_admin)
   values (
     new.id,
     coalesce(new.email, ''),
     coalesce(new.raw_user_meta_data ->> 'full_name', ''),
-    case when v_first then 'admin' else 'pending' end,
+    case when v_first or v_company is not null then 'admin' else 'pending' end,
+    v_company,
     v_first
   )
   on conflict (id) do nothing;
@@ -188,16 +242,54 @@ begin
   return v_id;
 end $$;
 
-/** Super admin only: company names for assigning accounts. No business data. */
+/**
+ * Super admin only: companies with their subscription, for assigning accounts and
+ * managing trials. No business data.
+ */
+drop function if exists public.list_companies(); -- the result columns changed
 create or replace function public.list_companies()
-returns table (id uuid, name text, member_count integer)
+returns table (
+  id uuid, name text, member_count integer,
+  subscription_status text, trial_ends_at timestamptz, created_at timestamptz
+)
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 begin
   perform public.require_super_admin();
   return query
-    select c.id, c.name, (select count(*)::int from public.profiles p where p.company_id = c.id)
+    select c.id, c.name, (select count(*)::int from public.profiles p where p.company_id = c.id),
+      c.subscription_status, c.trial_ends_at, c.created_at
     from public.companies c order by c.created_at, c.id;
+end $$;
+
+/**
+ * Super admin only, e.g. after a customer pays through the page:
+ *   'active'                    : paid, no end date
+ *   'expired'                   : read only now
+ *   'trial' with p_extend_days  : back on trial, p_extend_days more from the later of now
+ *                                 and the current end (1-365 days)
+ */
+create or replace function public.set_company_subscription(
+  p_company uuid, p_status text, p_extend_days integer default null
+) returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  perform public.require_super_admin();
+  if p_status is null or p_status not in ('trial', 'active', 'expired') then
+    raise exception 'สถานะการใช้งานไม่ถูกต้อง';
+  end if;
+  if p_status = 'trial' and (p_extend_days is null or p_extend_days not between 1 and 365) then
+    raise exception 'จำนวนวันที่ต่ออายุต้องอยู่ระหว่าง 1-365 วัน';
+  end if;
+  update public.companies set
+    subscription_status = p_status,
+    trial_ends_at = case
+      when p_status = 'trial' then greatest(trial_ends_at, now()) + make_interval(days => p_extend_days)
+      else trial_ends_at
+    end
+  where id = p_company;
+  if not found then raise exception 'ไม่พบบริษัทนี้'; end if;
 end $$;
 
 -- ------------------------------------------------------------------------------ tables
@@ -1286,21 +1378,45 @@ drop policy if exists "own company" on public.receipt_items;
 create policy "own company" on public.receipt_items for select to authenticated using (
   exists (select 1 from public.receipts r where r.id = receipt_id and r.company_id = public.app_company()));
 
--- Customers and products are edited directly by members of the company; only its admins delete.
+/**
+ * Customers and products are written directly through the API. Once a trial is over, RLS
+ * alone would refuse inserts with "permission denied" and quietly skip updates and deletes
+ * (the app would think they worked). This trigger stops every insert, update and delete of
+ * a read-only company with the clear message instead; the RLS policies also refuse any
+ * new or changed row (with check). Requests without a signed-in account (SQL Editor,
+ * migrations) are not API requests and pass.
+ */
+create or replace function public.guard_company_write() returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if auth.uid() is not null and public.is_member() then
+    perform public.require_can_write();
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end $$;
+
+-- Customers and products are edited directly by members of the company; only its admins
+-- delete. Nothing is written once the company's trial or plan has expired (read only).
 do $$
 declare
   t text;
 begin
   foreach t in array array['customers', 'products'] loop
+    execute format('drop trigger if exists guard_company_write on public.%I', t);
+    execute format(
+      'create trigger guard_company_write before insert or update or delete on public.%I
+         for each row execute function public.guard_company_write()', t);
     execute format('drop policy if exists "members insert" on public.%I', t);
     execute format('drop policy if exists "members update" on public.%I', t);
     execute format('drop policy if exists "admins delete" on public.%I', t);
     execute format(
       'create policy "members insert" on public.%I for insert to authenticated
-         with check (company_id = public.app_company())', t);
+         with check (company_id = public.app_company() and public.app_can_write())', t);
     execute format(
       'create policy "members update" on public.%I for update to authenticated
-         using (company_id = public.app_company()) with check (company_id = public.app_company())', t);
+         using (company_id = public.app_company())
+         with check (company_id = public.app_company() and public.app_can_write())', t);
     execute format(
       'create policy "admins delete" on public.%I for delete to authenticated
          using (company_id = public.app_company() and public.is_admin())', t);
@@ -1318,10 +1434,11 @@ grant insert, update, delete on public.customers, public.products to authenticat
 -- Callable through the API by signed-in users (each checks the role itself).
 grant execute on function
   public.today_th(), public.app_role(), public.app_company(), public.is_member(), public.is_admin(),
-  public.is_super_admin(),
+  public.is_super_admin(), public.app_can_write(),
   public.set_user_access(uuid, text, uuid),
   public.create_company(text),
   public.list_companies(),
+  public.set_company_subscription(uuid, text, integer),
   public.save_company(jsonb),
   public.save_document(uuid, jsonb, jsonb),
   public.set_document_status(uuid, text),

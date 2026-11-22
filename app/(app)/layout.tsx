@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { RoleNav } from "@/components/role-nav";
+import { SubscriptionBanner } from "@/components/subscription-banner";
 import { UserMenu } from "@/components/user-menu";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
@@ -32,7 +33,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 lg:px-10 lg:py-9">
-        <div className="mx-auto max-w-6xl">{children}</div>
+        <div className="mx-auto max-w-6xl">
+          <Suspense>
+            <SubscriptionBanner />
+          </Suspense>
+          {children}
+        </div>
       </main>
     </div>
   );

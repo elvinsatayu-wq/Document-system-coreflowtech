@@ -5,6 +5,7 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
+import { subscriptionOf, type Subscription } from "./subscription";
 import { createClient } from "./supabase/server";
 
 export type Role = "admin" | "user" | "pending";
@@ -17,6 +18,8 @@ export type User = {
   role: Role;
   companyId: string | null;
   superAdmin: boolean;
+  /** Free trial / plan of the account's company; null without a company. */
+  subscription: Subscription | null;
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -38,19 +41,23 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("email, full_name, role, company_id, is_super_admin")
+    .select("email, full_name, role, company_id, is_super_admin, companies(subscription_status, trial_ends_at)")
     .eq("id", userId)
     .maybeSingle();
   const email = profile?.email ?? String(data.claims.email ?? "");
+  const role = (profile?.role as Role | undefined) ?? "pending";
   const companyId = (profile?.company_id as string | null | undefined) ?? null;
   const superAdmin = profile?.is_super_admin === true;
+  // RLS lets a member read their own company row only (null while pending).
+  const company = profile?.companies as unknown as { subscription_status: string; trial_ends_at: string } | null;
   return {
     id: userId,
     email,
     name: profile?.full_name || email,
-    role: companyId ? ((profile?.role as Role | undefined) ?? "pending") : "pending",
+    role: companyId ? role : "pending",
     companyId,
     superAdmin,
+    subscription: company ? subscriptionOf(company.subscription_status, company.trial_ends_at) : null,
   };
 });
 

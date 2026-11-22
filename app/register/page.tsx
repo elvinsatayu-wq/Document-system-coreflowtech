@@ -16,7 +16,7 @@ export default function RegisterPage() {
 
         <h1 className="text-2xl font-semibold text-accent">สมัครใช้งาน</h1>
         <p className="mt-1.5 text-sm text-muted">
-          บัญชีแรกของระบบจะเป็นผู้ดูแลระบบ (Admin) บัญชีถัดไปต้องรอผู้ดูแลอนุมัติก่อนใช้งาน
+          ทดลองใช้ฟรี 7 วัน ใช้งานได้ทันทีโดยไม่ต้องรออนุมัติ คุณจะเป็นผู้ดูแล (Admin) ของบริษัทที่สมัคร
         </p>
 
         <div className="mt-8">

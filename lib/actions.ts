@@ -306,6 +306,19 @@ export async function setUserAccess(userId: string, role: string, companyId: str
   return run("set_user_access", { p_user: userId, p_role: role, p_company: companyId || null });
 }
 
+/**
+ * Super admin: activate a company (paid), expire it (read only), or put it back on a trial
+ * with extendDays more days, e.g. after the customer contacts the Facebook page.
+ */
+export async function setCompanySubscription(
+  companyId: string,
+  status: "trial" | "active" | "expired",
+  extendDays: number | null = null,
+): Promise<ActionState> {
+  await requireSuperAdmin();
+  return run("set_company_subscription", { p_company: companyId, p_status: status, p_extend_days: extendDays });
+}
+
 /** A new company with a name only; its admin fills in the address and tax ID. */
 export async function createCompany(_prev: ActionState, form: FormData): Promise<ActionState> {
   await requireSuperAdmin();

@@ -332,12 +332,20 @@ export type Profile = {
   created_at: string;
 };
 
-export type CompanyOption = { id: string; name: string; member_count: number };
+export type CompanyOption = {
+  id: string;
+  name: string;
+  member_count: number;
+  subscription_status: "trial" | "active" | "expired";
+  trial_ends_at: string;
+  created_at: string;
+};
 
 export async function listProfiles(): Promise<Profile[]> {
   await requireSuperAdmin();
   const supabase = await createClient();
-  return must(await supabase.from("profiles").select("*").order("created_at")) as Profile[];
+  // Newest first, so new sign-ups are at the top.
+  return must(await supabase.from("profiles").select("*").order("created_at", { ascending: false })) as Profile[];
 }
 
 export async function listCompanies(): Promise<CompanyOption[]> {

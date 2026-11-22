@@ -27,13 +27,16 @@ export async function openTestDatabase() {
   return db;
 }
 
-/** Creates a Supabase auth user (the trigger adds the profile) and returns its id. */
-export async function signUp(db: PGlite, email: string) {
+/**
+ * Creates a Supabase auth user (the trigger adds the profile) and returns its id. With a
+ * company name, like the register form, the account gets its own company on a free trial.
+ */
+export async function signUp(db: PGlite, email: string, companyName?: string) {
   const id = crypto.randomUUID();
   await db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [
     id,
     email,
-    { full_name: email.split("@")[0] },
+    { full_name: email.split("@")[0], ...(companyName ? { company_name: companyName } : {}) },
   ]);
   return id;
 }

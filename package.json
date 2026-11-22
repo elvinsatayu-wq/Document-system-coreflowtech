@@ -7,7 +7,7 @@
     "build": "node node_modules/next/dist/bin/next build",
     "start": "node node_modules/next/dist/bin/next start",
     "lint": "node node_modules/eslint/bin/eslint.js",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/calc.test.ts lib/bahttext.test.ts supabase/schema.test.ts"
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test lib/calc.test.ts lib/bahttext.test.ts lib/subscription.test.ts supabase/schema.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

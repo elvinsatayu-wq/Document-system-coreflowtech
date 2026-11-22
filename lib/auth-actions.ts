@@ -2,6 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { subscriptionOf } from "./subscription";
 import { createClient } from "./supabase/server";
 import type { ActionState } from "./types";
 
@@ -18,20 +19,34 @@ function authMessage(message: string) {
 export async function login(_prev: ActionState, form: FormData): Promise<ActionState> {
   const email = String(form.get("email") ?? "").trim();
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
+  const { data: signedIn, error } = await supabase.auth.signInWithPassword({
     email,
     password: String(form.get("password") ?? ""),
   });
   if (error) return { error: authMessage(error.message), values: { email } };
+
+  // A company whose free trial (or plan) has ended lands on the notice page first.
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("companies(subscription_status, trial_ends_at)")
+    .eq("id", signedIn.user.id)
+    .maybeSingle();
+  const company = profile?.companies as unknown as { subscription_status: string; trial_ends_at: string } | null;
+  if (company && subscriptionOf(company.subscription_status, company.trial_ends_at).state === "expired") {
+    redirect("/expired");
+  }
   redirect("/");
 }
 
 export async function register(_prev: ActionState, form: FormData): Promise<ActionState> {
   const name = String(form.get("name") ?? "").trim();
+  const company = String(form.get("company") ?? "").trim();
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  const values = { name, email };
+  const values = { name, company, email };
   if (!name) return { error: "กรุณากรอกชื่อ", values };
+  if (!company) return { error: "กรุณากรอกชื่อบริษัท", values };
+  if (company.length > 200) return { error: "ชื่อบริษัทยาวเกิน 200 ตัวอักษร", values };
   if (password.length < 6) return { error: "รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร", values };
   if (password !== String(form.get("confirm") ?? "")) return { error: "รหัสผ่านทั้งสองช่องไม่ตรงกัน", values };
 
@@ -40,7 +55,9 @@ export async function register(_prev: ActionState, form: FormData): Promise<Acti
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name: name }, emailRedirectTo: `${origin}/auth/callback` },
+    // company_name: the database creates this company on a 7-day free trial and makes the
+    // account its admin (handle_new_user in supabase/schema.sql), no approval needed.
+    options: { data: { full_name: name, company_name: company }, emailRedirectTo: `${origin}/auth/callback` },
   });
   if (error) return { error: authMessage(error.message), values };
   // With "Confirm email" on, there is no session until the link in the email is opened.

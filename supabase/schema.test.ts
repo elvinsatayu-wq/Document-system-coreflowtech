@@ -400,3 +400,55 @@ test("combined list and dashboard", async () => {
   assert.ok(Number(s.overdue_count) >= 1);
   assert.ok(Number(s.arrears_amount) >= Number(s.overdue_amount));
 });
+
+test("free trial: sign-up with a company name, read only once expired, super admin reactivates", async () => {
+  // signing up with a company name: own company on a 7-day trial, admin at once, no approval
+  const owner = await signUp(db, "trial@example.com", "  ร้าน ทดลองใช้  ");
+  const profile = await one<{ role: string; company_id: string }>(owner, "select role, company_id from profiles");
+  assert.equal(profile.role, "admin");
+  const company = await one<{ name: string; subscription_status: string; days: number }>(owner,
+    "select name, subscription_status, round(extract(epoch from trial_ends_at - now()) / 86400)::int as days from companies");
+  assert.deepEqual(company, { name: "ร้าน ทดลองใช้", subscription_status: "trial", days: 7 });
+  assert.equal((await one(owner, "select public.app_can_write() as ok")).ok, true);
+  const trialCustomer = (await one<{ id: string }>(owner, "insert into customers (name) values ('ลูกค้าทดลอง') returning id")).id;
+
+  // the account cannot change its own subscription
+  await rejects(owner, "update companies set subscription_status = 'active'", [], /permission denied/);
+  await rejects(owner, "select public.set_company_subscription($1, 'active')", [profile.company_id], /เฉพาะผู้ดูแลระบบ/);
+
+  // trial over (as the database owner): data still readable, every write refused with the trial message
+  await db.query("update companies set trial_ends_at = now() - interval '1 minute' where id = $1", [profile.company_id]);
+  assert.equal((await one(owner, "select public.app_can_write() as ok")).ok, false);
+  assert.equal((await q(owner, "select * from customers")).length, 1);
+  assert.equal((await q(owner, "select * from companies")).length, 1);
+  const expired = /ทดลองใช้ฟรีหรืออายุการใช้งานหมดแล้ว/;
+  await rejects(owner, "insert into customers (name) values ('ใหม่')", [], expired);
+  await rejects(owner, "update customers set name = 'แก้' where id = $1", [trialCustomer], expired);
+  await rejects(owner, "delete from customers where id = $1", [trialCustomer], expired);
+  await rejects(owner, "insert into products (code, name, unit) values ('T-1', 'x', 'ชิ้น')", [], expired);
+  await rejects(owner, "select public.save_document(null, $1, $2)", [
+    { type: "QT", customer_id: trialCustomer, issue_date: today, due_date: today, vat_rate: 7, wht_rate: 0 }, [item(1, 1)],
+  ], expired);
+  await rejects(owner, "select public.save_company($1)", [{ name: "x", address: "x", tax_id: "0105500000009" }], expired);
+
+  // super admin sees the status, activates, can expire and extend the trial
+  const listed = await one<{ subscription_status: string; member_count: number }>(superAdmin,
+    "select subscription_status, member_count from public.list_companies() where id = $1", [profile.company_id]);
+  assert.deepEqual(listed, { subscription_status: "trial", member_count: 1 });
+  await q(superAdmin, "select public.set_company_subscription($1, 'active')", [profile.company_id]);
+  await q(owner, "update customers set name = 'ลูกค้าจริง' where id = $1", [trialCustomer]);
+  await q(superAdmin, "select public.set_company_subscription($1, 'expired')", [profile.company_id]);
+  await rejects(owner, "update customers set name = 'แก้' where id = $1", [trialCustomer], expired);
+  await q(superAdmin, "select public.set_company_subscription($1, 'trial', 30)", [profile.company_id]);
+  const extended = await one<{ days: number }>(owner,
+    "select round(extract(epoch from trial_ends_at - now()) / 86400)::int as days from companies");
+  assert.equal(extended.days, 30); // counted from now, because the old end date had passed
+  await q(owner, "update customers set name = 'ต่ออายุแล้ว' where id = $1", [trialCustomer]);
+  await rejects(superAdmin, "select public.set_company_subscription($1, 'trial', 0)", [profile.company_id], /1-365/);
+  await rejects(superAdmin, "select public.set_company_subscription($1, 'gold')", [profile.company_id], /ไม่ถูกต้อง/);
+  await rejects(superAdmin, "select public.set_company_subscription($1, 'active')", [crypto.randomUUID()], /ไม่พบบริษัท/);
+
+  // signing up without a company name still waits for approval
+  const waiting = await signUp(db, "nocompany@example.com");
+  assert.deepEqual(await one(waiting, "select role, company_id from profiles"), { role: "pending", company_id: null });
+});
