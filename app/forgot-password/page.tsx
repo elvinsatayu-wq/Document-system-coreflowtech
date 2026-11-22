@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BrandMark } from "@/components/brand";
+import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { ErrorNote } from "@/components/ui";
 import { ForgotPasswordForm } from "@/components/password-forms";
 
@@ -24,7 +24,7 @@ export default function ForgotPasswordPage({ searchParams }: { searchParams: Pro
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
           <BrandMark tone="solid" className="size-10" />
-          <p className="font-semibold text-accent">เอกสารธุรกิจ</p>
+          <p className="font-semibold text-accent">{BRAND_NAME}</p>
         </div>
 
         <h1 className="text-2xl font-semibold text-accent">ลืมรหัสผ่าน</h1>

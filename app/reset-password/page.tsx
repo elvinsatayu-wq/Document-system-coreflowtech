@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { BrandMark } from "@/components/brand";
+import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { ResetPasswordForm } from "@/components/password-forms";
 
 export const metadata: Metadata = { title: "ตั้งรหัสผ่านใหม่ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
@@ -14,7 +14,7 @@ export default function ResetPasswordPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
           <BrandMark tone="solid" className="size-10" />
-          <p className="font-semibold text-accent">เอกสารธุรกิจ</p>
+          <p className="font-semibold text-accent">{BRAND_NAME}</p>
         </div>
 
         <h1 className="text-2xl font-semibold text-accent">ตั้งรหัสผ่านใหม่</h1>

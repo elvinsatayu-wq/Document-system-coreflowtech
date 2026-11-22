@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { BrandMark } from "@/components/brand";
+import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { RoleNav } from "@/components/role-nav";
 import { UserMenu } from "@/components/user-menu";
 
@@ -9,9 +9,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <aside className="flex flex-col bg-accent text-white lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0">
         <div className="flex items-center justify-between gap-2 px-4 py-3 lg:px-5 lg:pt-6 lg:pb-6">
           <div className="flex items-center gap-2.5">
-            <BrandMark className="size-9" />
+            <BrandMark className="size-11" />
             <div className="leading-tight">
-              <p className="font-semibold">เอกสารธุรกิจ</p>
+              <p className="font-semibold">{BRAND_NAME}</p>
               <p className="text-xs text-white/60">ใบเสนอราคา · ใบแจ้งหนี้</p>
             </div>
           </div>

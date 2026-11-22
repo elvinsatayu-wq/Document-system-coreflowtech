@@ -1,7 +1,7 @@
 import { getCurrentUser, ROLE_LABEL, SUPER_ADMIN_LABEL } from "@/lib/auth";
 import { logout } from "@/lib/auth-actions";
 
-/** Signed-in user and logout button, styled for the navy sidebar. Reads the session, so render it under <Suspense>. */
+/** Signed-in user and logout button, styled for the brand-colored sidebar. Reads the session, so render it under <Suspense>. */
 export async function UserMenu({ compact }: { compact?: boolean }) {
   const user = await getCurrentUser();
   if (!user) return null;

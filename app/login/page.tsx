@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandMark } from "@/components/brand";
+import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { getCurrentUser } from "@/lib/auth";
 import Link from "next/link";
@@ -35,8 +35,8 @@ export default function LoginPage() {
         <div aria-hidden="true" className="absolute -bottom-40 -left-24 size-[28rem] rounded-full bg-white/[0.04]" />
 
         <div className="relative flex items-center gap-3">
-          <BrandMark className="size-11" />
-          <p className="text-lg font-semibold">เอกสารธุรกิจ</p>
+          <BrandMark className="size-14" />
+          <p className="text-lg font-semibold">{BRAND_NAME}</p>
         </div>
 
         <div className="relative max-w-md">
@@ -66,7 +66,7 @@ export default function LoginPage() {
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
             <BrandMark tone="solid" className="size-10" />
-            <p className="font-semibold text-accent">เอกสารธุรกิจ</p>
+            <p className="font-semibold text-accent">{BRAND_NAME}</p>
           </div>
 
           <h1 className="text-2xl font-semibold text-accent">ยินดีต้อนรับ</h1>

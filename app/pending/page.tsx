@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BrandMark } from "@/components/brand";
+import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { getCurrentUser } from "@/lib/auth";
 import { logout } from "@/lib/auth-actions";
 
@@ -26,7 +26,7 @@ export default function PendingPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
           <BrandMark tone="solid" className="size-10" />
-          <p className="font-semibold text-accent">เอกสารธุรกิจ</p>
+          <p className="font-semibold text-accent">{BRAND_NAME}</p>
         </div>
         <h1 className="text-2xl font-semibold text-accent">รอการอนุมัติ</h1>
         <Suspense>
