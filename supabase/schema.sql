@@ -8,6 +8,8 @@
 -- supabase/migrations/002_free_trial.sql (it is self-contained).
 -- Existing project from before free trial abuse prevention: run
 -- supabase/migrations/003_trial_claims.sql (it is self-contained).
+-- Existing project from before single active session: run
+-- supabase/migrations/004_single_session.sql (it is self-contained).
 -- It is safe to run again; it does not drop existing data.
 --
 -- Security model
@@ -90,6 +92,14 @@ create index if not exists profiles_company_idx on public.profiles (company_id);
 -- Free trial abuse prevention: which company first used each tax ID (one free trial per
 -- tax ID). Written by save_company only; no account can read or change it through the API.
 -- phone and device_fingerprint are kept for the project owner to review.
+-- Single active session: the session_token of the device that signed in last. Every
+-- other device whose token differs signs itself out (components/session-guard.tsx).
+create table if not exists public.user_sessions (
+  user_id       uuid primary key references auth.users (id) on delete cascade,
+  session_token text not null check (btrim(session_token) <> ''),
+  updated_at    timestamptz not null default now()
+);
+
 create table if not exists public.trial_claims (
   id                 uuid primary key default gen_random_uuid(),
   tax_id             text not null constraint trial_claims_tax_id_key unique
@@ -1399,6 +1409,18 @@ alter table public.receipt_items      enable row level security;
 alter table public.tax_invoices       enable row level security;
 alter table public.document_sequences enable row level security; -- no policies: functions only
 alter table public.trial_claims       enable row level security; -- no policies: functions only
+alter table public.user_sessions      enable row level security;
+
+-- Single active session: each account reads and writes only its own row.
+drop policy if exists "own session read" on public.user_sessions;
+drop policy if exists "own session insert" on public.user_sessions;
+drop policy if exists "own session update" on public.user_sessions;
+create policy "own session read" on public.user_sessions for select to authenticated
+  using (user_id = auth.uid());
+create policy "own session insert" on public.user_sessions for insert to authenticated
+  with check (user_id = auth.uid());
+create policy "own session update" on public.user_sessions for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- Profiles: your own, or every account for the super admin (to manage access).
 drop policy if exists "own profile or admin" on public.profiles;
@@ -1493,6 +1515,7 @@ grant select on all tables in schema public to authenticated;
 grant insert, update, delete on public.customers, public.products to authenticated;
 -- Which tax IDs have had a free trial is not shown to anyone through the API.
 revoke all on public.trial_claims from authenticated;
+grant insert, update on public.user_sessions to authenticated;
 
 -- Callable through the API by signed-in users (each checks the role itself).
 grant execute on function
@@ -1525,3 +1548,15 @@ to authenticated;
 
 -- Supabase grants new functions to anon by default; keep them closed.
 alter default privileges in schema public revoke execute on functions from public, anon;
+
+-- Realtime: pages hear UPDATEs of their own user_sessions row (RLS decides who hears what).
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
+     and not exists (
+       select 1 from pg_publication_tables
+       where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'user_sessions'
+     ) then
+    alter publication supabase_realtime add table public.user_sessions;
+  end if;
+end $$;

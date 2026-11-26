@@ -510,3 +510,28 @@ test("trial claims: one free trial per tax ID, dashes and spaces ignored", async
 
   await rejects(first, "select public.save_company($1)", [details("0-1055-0000-0")], /13 หลัก/);
 });
+
+test("user sessions: each account reads and writes only its own row", async () => {
+  const me = await signUp(db, "one-device@example.com");
+  const other = await signUp(db, "someone-else@example.com");
+  const tokenA = crypto.randomUUID();
+  const tokenB = crypto.randomUUID();
+
+  // sign-in on device A, then on device B (the login action upserts)
+  const upsert = "insert into user_sessions (user_id, session_token) values ($1, $2) " +
+    "on conflict (user_id) do update set session_token = excluded.session_token, updated_at = now()";
+  await q(me, upsert, [me, tokenA]);
+  await q(me, upsert, [me, tokenB]);
+  assert.deepEqual(await q(me, "select session_token from user_sessions"), [{ session_token: tokenB }]);
+  await q(other, upsert, [other, tokenA]);
+
+  // nobody sees, takes over or changes another account's row
+  assert.deepEqual(await q(other, "select session_token from user_sessions"), [{ session_token: tokenA }]);
+  await rejects(other, "insert into user_sessions (user_id, session_token) values ($1, 'x')", [me], /row-level security/);
+  assert.equal((await q(other, "update user_sessions set session_token = 'x' where user_id = $1 returning 1", [me])).length, 0);
+  await rejects(other, "update user_sessions set user_id = $1", [me], /row-level security|duplicate key/);
+  await rejects(me, "delete from user_sessions", [], /permission denied/);
+  await rejects(null, "select * from user_sessions", [], /permission denied/);
+  assert.equal((await one(me, "select session_token from user_sessions")).session_token, tokenB);
+  await rejects(me, "update user_sessions set session_token = ' '", [], /check constraint/);
+});

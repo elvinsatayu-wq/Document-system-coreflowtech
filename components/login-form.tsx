@@ -5,13 +5,22 @@ import { useActionState } from "react";
 import { PasswordInput } from "@/components/password-input";
 import { ErrorNote } from "@/components/ui";
 import { login } from "@/lib/auth-actions";
+import { newSessionToken } from "@/lib/session-token";
 import type { ActionState } from "@/lib/types";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState<ActionState, FormData>(login, { error: null });
 
+  // Single active session: a new token for this device goes into localStorage and, with the
+  // sign-in, into user_sessions. The login page only shows to signed-out visitors, so no
+  // session on this device depends on the token being replaced, even if sign-in fails.
+  function submit(form: FormData) {
+    form.set("session_token", newSessionToken());
+    return action(form);
+  }
+
   return (
-    <form action={action} className="grid gap-4">
+    <form action={submit} className="grid gap-4">
       <ErrorNote message={state.error} />
       <label className="grid gap-1">
         <span className="field-label">อีเมล</span>

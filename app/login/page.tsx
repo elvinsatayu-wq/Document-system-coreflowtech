@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { getCurrentUser } from "@/lib/auth";
+import { SIGNED_IN_ELSEWHERE, SIGNED_IN_ELSEWHERE_MESSAGE } from "@/lib/session-token";
 import Link from "next/link";
 
 export const metadata: Metadata = { title: "เข้าสู่ระบบ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
@@ -14,13 +15,26 @@ async function RedirectIfSignedIn() {
   return null;
 }
 
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+/** After this device was signed out because the account signed in on another one. */
+async function SignedOutNotice({ searchParams }: { searchParams: SearchParams }) {
+  if ((await searchParams).reason !== SIGNED_IN_ELSEWHERE) return null;
+  return (
+    <p role="alert" className="mb-6 rounded-lg border border-warn/25 bg-warn-soft px-3 py-2.5 text-sm text-warn">
+      <span className="font-semibold">{SIGNED_IN_ELSEWHERE_MESSAGE}</span>
+      <span className="mt-0.5 block opacity-80">หากไม่ใช่คุณ ให้เข้าสู่ระบบแล้วเปลี่ยนรหัสผ่านทันที</span>
+    </p>
+  );
+}
+
 const FEATURES = [
   "ออกใบเสนอราคา ใบแจ้งหนี้ ใบกำกับภาษี และใบเสร็จได้ในที่เดียว",
   "คำนวณ VAT และหัก ณ ที่จ่ายให้อัตโนมัติ",
   "ติดตามยอดรอเก็บเงินและใบแจ้งหนี้เกินกำหนด",
 ];
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <main className="grid min-h-dvh bg-surface lg:grid-cols-2">
       <Suspense>
@@ -73,6 +87,9 @@ export default function LoginPage() {
           <p className="mt-1.5 text-sm text-muted">เข้าสู่ระบบเพื่อจัดการเอกสารของคุณ</p>
 
           <div className="mt-8">
+            <Suspense>
+              <SignedOutNotice searchParams={searchParams} />
+            </Suspense>
             <LoginForm />
           </div>
 

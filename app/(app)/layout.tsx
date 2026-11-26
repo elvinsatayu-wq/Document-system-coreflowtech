@@ -1,12 +1,15 @@
 import { Suspense, type ReactNode } from "react";
 import { BRAND_NAME, BrandMark } from "@/components/brand";
 import { RoleNav } from "@/components/role-nav";
+import { SessionGuard } from "@/components/session-guard";
 import { SubscriptionBanner } from "@/components/subscription-banner";
 import { UserMenu } from "@/components/user-menu";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh lg:flex">
+      {/* One account, one device: signs this one out when the account signs in elsewhere. */}
+      <SessionGuard />
       <aside className="flex flex-col bg-accent text-white lg:sticky lg:top-0 lg:h-dvh lg:w-64 lg:shrink-0">
         <div className="flex items-center justify-between gap-2 px-4 py-3 lg:px-5 lg:pt-6 lg:pb-6">
           <div className="flex items-center gap-2.5">

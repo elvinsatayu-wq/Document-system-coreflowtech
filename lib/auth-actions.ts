@@ -6,6 +6,8 @@ import { subscriptionOf } from "./subscription";
 import { createClient } from "./supabase/server";
 import type { ActionState } from "./types";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function authMessage(message: string) {
   if (/invalid login credentials/i.test(message)) return "อีเมลหรือรหัสผ่านไม่ถูกต้อง";
   if (/email not confirmed/i.test(message)) return "กรุณายืนยันอีเมลจากลิงก์ที่ส่งไปก่อนเข้าสู่ระบบ";
@@ -24,6 +26,20 @@ export async function login(_prev: ActionState, form: FormData): Promise<ActionS
     password: String(form.get("password") ?? ""),
   });
   if (error) return { error: authMessage(error.message), values: { email } };
+
+  // Single active session: this device (its token is already in localStorage, see
+  // components/login-form.tsx) becomes the only one. Every other device hears the UPDATE
+  // through Realtime and signs out (components/session-guard.tsx); their refresh tokens are
+  // revoked here as well. A failure here does not stop the sign-in.
+  const sessionToken = String(form.get("session_token") ?? "");
+  if (UUID_RE.test(sessionToken)) {
+    const { error: claimError } = await supabase
+      .from("user_sessions")
+      .upsert({ user_id: signedIn.user.id, session_token: sessionToken, updated_at: new Date().toISOString() });
+    if (claimError) console.error("user_sessions upsert failed", claimError);
+  }
+  const { error: othersError } = await supabase.auth.signOut({ scope: "others" });
+  if (othersError) console.error("signOut others failed", othersError);
 
   // A company whose free trial (or plan) has ended lands on the notice page first.
   const { data: profile } = await supabase
