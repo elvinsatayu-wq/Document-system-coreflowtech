@@ -1,12 +1,35 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { PayPackageButton } from "@/components/pay-package-button";
 import { ErrorNote } from "@/components/ui";
 import { saveCompany } from "@/lib/actions";
+import { deviceFingerprint } from "@/lib/device-fingerprint";
+import { TRIAL_DAYS } from "@/lib/subscription";
 import type { Company } from "@/lib/types";
 
-export function CompanyForm({ company, readOnly = false }: { company: Company | null; readOnly?: boolean }) {
+export function CompanyForm({
+  company,
+  readOnly = false,
+  paymentUrl,
+}: {
+  company: Company | null;
+  readOnly?: boolean;
+  /** Shown when the tax ID already had a free trial (PAYMENT_URL). */
+  paymentUrl: string;
+}) {
   const [state, formAction, pending] = useActionState(saveCompany, { error: null });
+  // Sent with the tax ID so the free trial claim records the device (trial_claims).
+  const [fingerprint, setFingerprint] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    deviceFingerprint().then((value) => {
+      if (!cancelled) setFingerprint(value);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [preview, setPreview] = useState<string | null>(null);
   const [removeLogo, setRemoveLogo] = useState(false);
   const values = state.values;
@@ -29,6 +52,7 @@ export function CompanyForm({ company, readOnly = false }: { company: Company | 
 
   return (
     <form action={formAction} className="card p-4">
+      <input type="hidden" name="device_fingerprint" value={fingerprint} />
       <fieldset disabled={readOnly} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <h2 className="font-medium sm:col-span-2">ข้อมูลผู้ออกเอกสาร</h2>
       <label className="sm:col-span-2">
@@ -45,12 +69,13 @@ export function CompanyForm({ company, readOnly = false }: { company: Company | 
           name="tax_id"
           required
           inputMode="numeric"
-          pattern="[0-9]{13}"
-          maxLength={13}
-          title="ตัวเลข 13 หลัก"
+          maxLength={20}
+          placeholder="0-1055-12345-67-8"
+          title="ตัวเลข 13 หลัก ใส่ขีดหรือเว้นวรรคได้"
           className="input tabular-nums"
           defaultValue={field("tax_id") as string}
         />
+        <span className="mt-1 block text-xs text-muted">ใส่ขีดหรือเว้นวรรคได้ ระบบจะเก็บเฉพาะตัวเลข</span>
       </label>
       <label>
         <span className="field-label">สาขา</span>
@@ -144,7 +169,21 @@ export function CompanyForm({ company, readOnly = false }: { company: Company | 
 
       <div className="grid gap-3 sm:col-span-2">
         <ErrorNote message={state.error} />
-        {state.saved && !pending && (
+        {state.trialBlocked && !pending && (
+          <div role="alert" className="grid gap-3 rounded-md border border-bad/25 bg-bad-soft px-3 py-3 text-sm">
+            <div>
+              <p className="font-semibold text-bad">เลขประจำตัวผู้เสียภาษีนี้เคยใช้สิทธิ์ทดลองใช้ฟรีแล้ว</p>
+              <p className="mt-0.5 text-ink/70">
+                บันทึกข้อมูลบริษัทแล้ว แต่สิทธิ์ทดลองใช้ฟรี {TRIAL_DAYS} วันใช้ได้ครั้งเดียวต่อหนึ่งเลขผู้เสียภาษี
+                กรุณาชำระเงินแพ็กเกจเพื่อใช้งานต่อ
+              </p>
+            </div>
+            <div>
+              <PayPackageButton href={paymentUrl} />
+            </div>
+          </div>
+        )}
+        {state.saved && !state.trialBlocked && !pending && (
           <p role="status" className="rounded-md bg-good-soft px-3 py-2 text-sm text-good">
             บันทึกข้อมูลบริษัทแล้ว เอกสารทุกใบจะใช้ข้อมูลนี้
           </p>

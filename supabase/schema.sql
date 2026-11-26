@@ -6,6 +6,8 @@
 -- supabase/migrations/001_company_isolation.sql first, then this file.
 -- Existing project from before the free trial: run
 -- supabase/migrations/002_free_trial.sql (it is self-contained).
+-- Existing project from before free trial abuse prevention: run
+-- supabase/migrations/003_trial_claims.sql (it is self-contained).
 -- It is safe to run again; it does not drop existing data.
 --
 -- Security model
@@ -28,6 +30,9 @@
 --     super admin changes the status (set_company_subscription).
 --   * Sign-up with a company name (raw_user_meta_data.company_name) creates that company
 --     on a 7-day trial and makes the new account its admin straight away, no approval.
+--   * One free trial per tax ID (public.trial_claims): the first company to save a tax ID
+--     claims it. A company on trial that saves a tax ID claimed by another company is set
+--     to 'expired' at once (save_company), so it has to pay for a plan instead.
 --     Sign-up without one stays pending as before.
 --   * The anon (not signed in) role cannot read or write anything.
 --   * Documents, billing notes, receipts and tax invoices are only written through the
@@ -81,6 +86,26 @@ create table if not exists public.profiles (
 );
 
 create index if not exists profiles_company_idx on public.profiles (company_id);
+
+-- Free trial abuse prevention: which company first used each tax ID (one free trial per
+-- tax ID). Written by save_company only; no account can read or change it through the API.
+-- phone and device_fingerprint are kept for the project owner to review.
+create table if not exists public.trial_claims (
+  id                 uuid primary key default gen_random_uuid(),
+  tax_id             text not null constraint trial_claims_tax_id_key unique
+                       constraint trial_claims_tax_id_check check (tax_id ~ '^[0-9]{13}$'),
+  company_id         uuid references public.companies (id) on delete set null,
+  phone              text,
+  device_fingerprint text,
+  created_at         timestamptz not null default now()
+);
+
+-- Tax IDs saved before this table existed: the oldest company with each one owns it.
+insert into public.trial_claims (tax_id, company_id, phone, created_at)
+select distinct on (tax_id) tax_id, id, phone, created_at
+from public.companies where tax_id is not null
+order by tax_id, created_at, id
+on conflict (tax_id) do nothing;
 
 create or replace function public.app_role() returns text
 language sql stable security definer set search_path = public, pg_temp
@@ -801,6 +826,17 @@ end $$;
 
 -- ------------------------------------------------------------------------------ API: company
 
+/** A tax ID as typed, without spaces and dashes: '0-1055-12345-67-8' -> '0105512345678'. */
+create or replace function public.normalize_tax_id(p text) returns text
+language sql immutable set search_path = public, pg_temp
+as $$ select regexp_replace(coalesce(p, ''), '[[:space:]‐‑‒–—−-]', '', 'g') $$;
+
+/**
+ * Saves the company details (admin). Also enforces one free trial per tax ID: the first
+ * company to save a tax ID claims it in trial_claims, and a company on trial that saves a
+ * tax ID claimed by another company is set to 'expired' at once (its details are still
+ * saved). Returns the company id; read subscription_status afterwards to see which happened.
+ */
 create or replace function public.save_company(p jsonb) returns uuid
 language plpgsql security definer set search_path = public, pg_temp
 as $$
@@ -808,8 +844,14 @@ declare
   v_id uuid;
   v_name text := btrim(coalesce(p ->> 'name', ''));
   v_address text := btrim(coalesce(p ->> 'address', ''));
-  v_tax_id text := btrim(coalesce(p ->> 'tax_id', ''));
+  -- Dashes and spaces are allowed when typing (0-1055-12345-67-8); only the digits are kept.
+  v_tax_id text := public.normalize_tax_id(p ->> 'tax_id');
   v_branch text := coalesce(nullif(btrim(coalesce(p ->> 'branch', '')), ''), 'สำนักงานใหญ่');
+  v_phone text := nullif(btrim(coalesce(p ->> 'phone', '')), '');
+  v_fingerprint text := nullif(left(btrim(coalesce(p ->> 'device_fingerprint', '')), 128), '');
+  v_old_tax_id text;
+  v_status text;
+  v_claimed_by uuid;
 begin
   -- Admin of the company; edits only their own company.
   perform public.require_admin();
@@ -818,9 +860,12 @@ begin
   if v_address = '' then raise exception 'กรุณากรอกที่อยู่บริษัท'; end if;
   if v_tax_id !~ '^[0-9]{13}$' then raise exception 'เลขผู้เสียภาษีต้องเป็นตัวเลข 13 หลัก'; end if;
 
+  select tax_id, subscription_status into v_old_tax_id, v_status
+  from public.companies where id = v_id for update;
+
   update public.companies set
     name = v_name, address = v_address, tax_id = v_tax_id, branch = v_branch,
-    phone = nullif(p ->> 'phone', ''),
+    phone = v_phone,
     email = nullif(p ->> 'email', ''),
     logo_url = nullif(p ->> 'logo_url', ''),
     bank_name = nullif(p ->> 'bank_name', ''),
@@ -828,6 +873,21 @@ begin
     bank_account_no = nullif(p ->> 'bank_account_no', ''),
     vat_registered = coalesce((p ->> 'vat_registered')::boolean, true)
   where id = v_id;
+
+  -- The first company to save a tax ID claims it. A concurrent save of the same tax ID
+  -- waits here for the other transaction and then sees its claim.
+  insert into public.trial_claims (tax_id, company_id, phone, device_fingerprint)
+  values (v_tax_id, v_id, v_phone, v_fingerprint)
+  on conflict (tax_id) do nothing;
+
+  -- Checked only when the tax ID changes, so a trial the super admin gives back on purpose
+  -- (set_company_subscription) is not taken away again by the next save.
+  if v_status = 'trial' and v_tax_id is distinct from v_old_tax_id then
+    select company_id into v_claimed_by from public.trial_claims where tax_id = v_tax_id;
+    if v_claimed_by is distinct from v_id then
+      update public.companies set subscription_status = 'expired' where id = v_id;
+    end if;
+  end if;
   return v_id;
 end $$;
 
@@ -1338,6 +1398,7 @@ alter table public.receipts           enable row level security;
 alter table public.receipt_items      enable row level security;
 alter table public.tax_invoices       enable row level security;
 alter table public.document_sequences enable row level security; -- no policies: functions only
+alter table public.trial_claims       enable row level security; -- no policies: functions only
 
 -- Profiles: your own, or every account for the super admin (to manage access).
 drop policy if exists "own profile or admin" on public.profiles;
@@ -1430,6 +1491,8 @@ revoke all on all functions in schema public from public, anon;
 grant usage on schema public to authenticated;
 grant select on all tables in schema public to authenticated;
 grant insert, update, delete on public.customers, public.products to authenticated;
+-- Which tax IDs have had a free trial is not shown to anyone through the API.
+revoke all on public.trial_claims from authenticated;
 
 -- Callable through the API by signed-in users (each checks the role itself).
 grant execute on function

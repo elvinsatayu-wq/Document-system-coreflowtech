@@ -54,3 +54,11 @@ const thaiDateTime = new Intl.DateTimeFormat("th-TH", {
 export function formatDateTime(iso: string) {
   return thaiDateTime.format(new Date(iso));
 }
+
+/**
+ * A tax ID as typed, without spaces and dashes: "0-1055-12345-67-8" -> "0105512345678".
+ * Same rule as public.normalize_tax_id() in supabase/schema.sql.
+ */
+export function normalizeTaxId(value: string) {
+  return value.replace(/[\s‐‑‒–—−-]/g, "");
+}

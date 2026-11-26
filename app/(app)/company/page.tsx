@@ -1,6 +1,7 @@
 import { CompanyForm } from "@/components/company-form";
 import { PageHeader } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { PAYMENT_URL } from "@/lib/config";
 import { getCompany } from "@/lib/data";
 
 export default async function CompanyPage() {
@@ -12,7 +13,7 @@ export default async function CompanyPage() {
         title="ข้อมูลบริษัท"
         subtitle="ผู้ออกเอกสาร ใช้กับใบเสนอราคาและใบแจ้งหนี้ทุกใบ รวมถึงเอกสารที่ออกไปแล้ว"
       />
-      <CompanyForm company={company} readOnly={user.role !== "admin"} />
+      <CompanyForm company={company} readOnly={user.role !== "admin"} paymentUrl={PAYMENT_URL} />
     </div>
   );
 }

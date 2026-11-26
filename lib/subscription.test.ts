@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { expiredMessage, subscriptionOf } from "./subscription.ts";
+import { expiredMessage, normalizeTaxId, subscriptionOf } from "./subscription.ts";
 
 const now = new Date("2026-11-22T10:00:00Z");
 const inHours = (hours: number) => new Date(now.getTime() + hours * 3_600_000).toISOString();
@@ -30,4 +30,11 @@ test("active ignores the trial end date; expired is expired", () => {
   const expired = subscriptionOf("expired", inHours(100), now);
   assert.equal(expired.state, "expired");
   assert.match(expiredMessage(expired), /หมดอายุการใช้งานแล้ว/);
+});
+
+test("tax ID: spaces and dashes are removed, digits kept", () => {
+  assert.equal(normalizeTaxId("0-1055-12345-67-8"), "0105512345678");
+  assert.equal(normalizeTaxId(" 0 1055 12345 67 8 "), "0105512345678");
+  assert.equal(normalizeTaxId("0–1055–12345–67–8"), "0105512345678");
+  assert.equal(normalizeTaxId("0105512345678"), "0105512345678");
 });

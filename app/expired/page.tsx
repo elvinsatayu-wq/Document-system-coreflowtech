@@ -3,9 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { PayPackageButton } from "@/components/pay-package-button";
 import { ContactPageButton } from "@/components/subscription-banner";
 import { getCurrentUser } from "@/lib/auth";
 import { logout } from "@/lib/auth-actions";
+import { PAYMENT_URL } from "@/lib/config";
 import { expiredMessage } from "@/lib/subscription";
 
 export const metadata: Metadata = { title: "หมดช่วงทดลองใช้ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
@@ -27,7 +29,8 @@ async function ExpiredNotice() {
         แต่จะสร้างหรือแก้ไขไม่ได้จนกว่าจะเปิดใช้งานต่อ
       </p>
       <div className="mt-8 grid gap-3">
-        <ContactPageButton className="min-h-11" />
+        <PayPackageButton href={PAYMENT_URL} className="min-h-11" />
+        <ContactPageButton primary={false} className="min-h-11" />
         <Link href="/" className="btn min-h-11">
           ดูข้อมูลเดิม (อ่านอย่างเดียว)
         </Link>

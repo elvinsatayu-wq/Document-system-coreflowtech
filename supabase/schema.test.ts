@@ -452,3 +452,61 @@ test("free trial: sign-up with a company name, read only once expired, super adm
   const waiting = await signUp(db, "nocompany@example.com");
   assert.deepEqual(await one(waiting, "select role, company_id from profiles"), { role: "pending", company_id: null });
 });
+
+test("trial claims: one free trial per tax ID, dashes and spaces ignored", async () => {
+  const details = (tax_id: string, extra: Row = {}) => ({
+    name: "ร้าน", address: "ขอนแก่น", tax_id, branch: "", vat_registered: true, ...extra,
+  });
+  const statusOf = async (user: string) =>
+    one<{ tax_id: string; subscription_status: string }>(user, "select tax_id, subscription_status from companies");
+
+  // the first company to save a tax ID claims it and keeps its trial
+  const first = await signUp(db, "first-claim@example.com", "ร้านแรก");
+  const fingerprint = "a".repeat(64);
+  await q(first, "select public.save_company($1)", [
+    details(" 0-1055 00000-00-3 ", { phone: " 081-234-5678 ", device_fingerprint: fingerprint }),
+  ]);
+  assert.deepEqual(await statusOf(first), { tax_id: "0105500000003", subscription_status: "trial" });
+  const firstCompany = (await one<{ company_id: string }>(first, "select company_id from profiles")).company_id;
+  const claim = (await db.query("select company_id, phone, device_fingerprint from trial_claims where tax_id = '0105500000003'")).rows[0];
+  assert.deepEqual(claim, { company_id: firstCompany, phone: "081-234-5678", device_fingerprint: fingerprint });
+  // saving its own tax ID again changes nothing
+  await q(first, "select public.save_company($1)", [details("0105500000003")]);
+  assert.equal((await statusOf(first)).subscription_status, "trial");
+
+  // nobody reads or writes the claims through the API
+  await rejects(first, "select * from trial_claims", [], /permission denied/);
+  await rejects(first, "insert into trial_claims (tax_id) values ('0105500000099')", [], /permission denied/);
+  await rejects(null, "select * from trial_claims", [], /permission denied/);
+
+  // a second sign-up with the same tax ID (typed differently): details saved, trial ended at once
+  const again = await signUp(db, "second-claim@example.com", "ร้านใหม่ชื่อเดิม");
+  await q(again, "select public.save_company($1)", [details("0 1055 0000 0003")]);
+  assert.deepEqual(await statusOf(again), { tax_id: "0105500000003", subscription_status: "expired" });
+  assert.equal((await one(again, "select public.app_can_write() as ok")).ok, false);
+  await rejects(again, "insert into customers (name) values ('x')", [], /ทดลองใช้ฟรีหรืออายุการใช้งานหมดแล้ว/);
+  // the claim still belongs to the first company
+  assert.equal((await db.query<{ n: number }>("select count(*)::int as n from trial_claims where tax_id = '0105500000003'")).rows[0].n, 1);
+  assert.equal((await statusOf(first)).subscription_status, "trial");
+
+  // the same for a tax ID saved by a company set up before (company A, in before())
+  const copycat = await signUp(db, "copycat@example.com", "ร้านลอก");
+  await q(copycat, "select public.save_company($1)", [details("0105500000001")]);
+  assert.equal((await statusOf(copycat)).subscription_status, "expired");
+
+  // a trial the super admin gives back on purpose stays when the same tax ID is saved again
+  const againCompany = (await one<{ company_id: string }>(again, "select company_id from profiles")).company_id;
+  await q(superAdmin, "select public.set_company_subscription($1, 'trial', 7)", [againCompany]);
+  await q(again, "select public.save_company($1)", [details("0105500000003", { name: "ร้านใหม่ แก้ชื่อ" })]);
+  assert.equal((await statusOf(again)).subscription_status, "trial");
+
+  // a paid company keeps working with any tax ID, and still claims a new one
+  await q(superAdmin, "select public.set_company_subscription($1, 'active')", [againCompany]);
+  await q(again, "select public.save_company($1)", [details("0105500000001")]);
+  assert.equal((await statusOf(again)).subscription_status, "active");
+  await q(again, "select public.save_company($1)", [details("0105500000004")]);
+  const claimedBy = (await db.query<{ company_id: string }>("select company_id from trial_claims where tax_id = '0105500000004'")).rows[0];
+  assert.equal(claimedBy.company_id, againCompany);
+
+  await rejects(first, "select public.save_company($1)", [details("0-1055-0000-0")], /13 หลัก/);
+});

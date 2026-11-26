@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireSuperAdmin, requireUser } from "./auth";
 import { AppError } from "./errors";
+import { normalizeTaxId } from "./subscription";
 import { createClient, dbError, must } from "./supabase/server";
 import type { DeletableType } from "./document-rules";
 import type {
@@ -96,12 +97,16 @@ export async function saveCompany(_prev: ActionState, form: FormData): Promise<A
     logoUrl = `data:${logo.type};base64,${Buffer.from(await logo.arrayBuffer()).toString("base64")}`;
   }
 
+  // Dashes and spaces are fine when typing; the database checks the 13 digits that remain.
+  const taxId = normalizeTaxId(text(form, "tax_id"));
+  const fingerprint = text(form, "device_fingerprint");
+  let companyId: string;
   try {
-    await rpc("save_company", {
+    companyId = await rpc<string>("save_company", {
       p: {
         name: text(form, "name"),
         address: text(form, "address"),
-        tax_id: text(form, "tax_id"),
+        tax_id: taxId,
         branch: text(form, "branch"),
         phone: text(form, "phone"),
         email: text(form, "email"),
@@ -110,13 +115,18 @@ export async function saveCompany(_prev: ActionState, form: FormData): Promise<A
         bank_account_name: text(form, "bank_account_name"),
         bank_account_no: text(form, "bank_account_no"),
         vat_registered: form.get("vat_registered") === "on",
+        device_fingerprint: /^[0-9a-f]{64}$/.test(fingerprint) ? fingerprint : "",
       },
     });
   } catch (error) {
     return fail(error);
   }
   refreshAll();
-  return { error: null, saved: true };
+  // save_company ends the trial at once when this tax ID already had one (trial_claims).
+  const company = must(
+    await supabase.from("companies").select("subscription_status").eq("id", companyId).maybeSingle(),
+  );
+  return { error: null, saved: true, trialBlocked: company?.subscription_status === "expired" };
 }
 
 // ---------------------------------------------------------------- customers

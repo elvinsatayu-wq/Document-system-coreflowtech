@@ -1,11 +1,17 @@
 import { getCurrentUser } from "@/lib/auth";
-import { FACEBOOK_PAGE_URL } from "@/lib/config";
+import { PayPackageButton } from "@/components/pay-package-button";
+import { FACEBOOK_PAGE_URL, PAYMENT_URL } from "@/lib/config";
 import { expiredMessage, formatDateTime, TRIAL_DAYS } from "@/lib/subscription";
 
 /** Facebook page button, shared with the /expired page. */
-export function ContactPageButton({ className = "" }: { className?: string }) {
+export function ContactPageButton({ className = "", primary = true }: { className?: string; primary?: boolean }) {
   return (
-    <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" className={`btn btn-primary ${className}`}>
+    <a
+      href={FACEBOOK_PAGE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`btn ${primary ? "btn-primary" : ""} ${className}`}
+    >
       <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
         <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21z" />
       </svg>
@@ -30,7 +36,10 @@ export async function SubscriptionBanner() {
           <p className="font-semibold text-bad">{expiredMessage(subscription)}</p>
           <p className="mt-0.5 text-ink/70">ยังดูข้อมูลเดิมได้ แต่สร้างหรือแก้ไขเอกสาร ลูกค้า และสินค้าไม่ได้จนกว่าจะเปิดใช้งาน</p>
         </div>
-        <ContactPageButton />
+        <div className="flex flex-wrap gap-2">
+          <PayPackageButton href={PAYMENT_URL} />
+          <ContactPageButton primary={false} />
+        </div>
       </div>
     );
   }

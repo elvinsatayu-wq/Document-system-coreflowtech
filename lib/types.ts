@@ -179,7 +179,13 @@ export type DashboardSummary = {
   monthly_sales: { month: string; sales: number }[];
 };
 
-export type ActionState = { error: string | null; values?: Record<string, string>; saved?: boolean };
+export type ActionState = {
+  error: string | null;
+  values?: Record<string, string>;
+  saved?: boolean;
+  /** Company settings: the tax ID already had a free trial, so the company is now expired. */
+  trialBlocked?: boolean;
+};
 
 export type DocumentInput = {
   type: DocType;
