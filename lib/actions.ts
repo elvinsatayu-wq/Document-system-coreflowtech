@@ -318,7 +318,7 @@ export async function setUserAccess(userId: string, role: string, companyId: str
 
 /**
  * Super admin: activate a company (paid), expire it (read only), or put it back on a trial
- * with extendDays more days, e.g. after the customer contacts the Facebook page.
+ * with extendDays more days, e.g. after the customer contacts the LINE OA.
  */
 export async function setCompanySubscription(
   companyId: string,
