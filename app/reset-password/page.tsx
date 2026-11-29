@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { ResetPasswordForm } from "@/components/password-forms";
 
-export const metadata: Metadata = { title: "ตั้งรหัสผ่านใหม่ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
+export const metadata: Metadata = { title: `ตั้งรหัสผ่านใหม่ · ${BRAND_TAGLINE}` };
 
 /**
  * Opened from the reset link: /auth/callback has already signed the user in, so this page

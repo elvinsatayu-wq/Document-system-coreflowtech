@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { getCurrentUser } from "@/lib/auth";
 import { logout } from "@/lib/auth-actions";
 
-export const metadata: Metadata = { title: "รออนุมัติ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
+export const metadata: Metadata = { title: `รออนุมัติ · ${BRAND_TAGLINE}` };
 
 async function PendingNotice() {
   const user = await getCurrentUser();

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import type { ReactNode } from "react";
+import { BRAND_TAGLINE } from "@/components/brand";
 import "./globals.css";
 
 const plexThai = IBM_Plex_Sans_Thai({
@@ -10,8 +11,8 @@ const plexThai = IBM_Plex_Sans_Thai({
 });
 
 export const metadata: Metadata = {
-  title: "ระบบใบเสนอราคาและใบแจ้งหนี้",
-  description: "จัดการใบเสนอราคา ใบแจ้งหนี้ ลูกค้า และสินค้า สำหรับธุรกิจขนาดเล็ก",
+  title: BRAND_TAGLINE,
+  description: "จัดการใบเสนอราคา ใบแจ้งหนี้ ใบวางบิล ใบเสร็จรับเงิน ใบกำกับภาษี ลูกค้า และสินค้า สำหรับธุรกิจขนาดเล็ก",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

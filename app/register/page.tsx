@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { RegisterForm } from "@/components/register-form";
 
-export const metadata: Metadata = { title: "สมัครใช้งาน · ระบบใบเสนอราคาและใบแจ้งหนี้" };
+export const metadata: Metadata = { title: `สมัครใช้งาน · ${BRAND_TAGLINE}` };
 
 export default function RegisterPage() {
   return (

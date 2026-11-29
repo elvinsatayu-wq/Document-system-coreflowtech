@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { ErrorNote } from "@/components/ui";
 import { ForgotPasswordForm } from "@/components/password-forms";
 
-export const metadata: Metadata = { title: "ลืมรหัสผ่าน · ระบบใบเสนอราคาและใบแจ้งหนี้" };
+export const metadata: Metadata = { title: `ลืมรหัสผ่าน · ${BRAND_TAGLINE}` };
 
 /** Shown when a reset link from an earlier email has expired or was already used. */
 async function ExpiredNotice({ searchParams }: { searchParams: Promise<{ expired?: string }> }) {

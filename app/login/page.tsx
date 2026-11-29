@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
 import { getCurrentUser } from "@/lib/auth";
 import { SIGNED_IN_ELSEWHERE, SIGNED_IN_ELSEWHERE_MESSAGE } from "@/lib/session-token";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "เข้าสู่ระบบ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
+export const metadata: Metadata = { title: `เข้าสู่ระบบ · ${BRAND_TAGLINE}` };
 
 /** Already signed in? Go straight to the dashboard. */
 async function RedirectIfSignedIn() {
@@ -73,7 +73,7 @@ export default function LoginPage({ searchParams }: { searchParams: SearchParams
           </ul>
         </div>
 
-        <p className="relative text-sm text-white/50">ระบบใบเสนอราคาและใบแจ้งหนี้</p>
+        <p className="relative text-sm text-white/50">{BRAND_TAGLINE}</p>
       </section>
 
       <section className="flex items-center justify-center px-4 py-12 sm:px-8">

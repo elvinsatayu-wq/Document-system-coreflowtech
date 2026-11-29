@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { PayPackageButton } from "@/components/pay-package-button";
 import { ContactPageButton } from "@/components/subscription-banner";
 import { getCurrentUser } from "@/lib/auth";
@@ -10,7 +10,7 @@ import { logout } from "@/lib/auth-actions";
 import { PAYMENT_URL } from "@/lib/config";
 import { expiredMessage } from "@/lib/subscription";
 
-export const metadata: Metadata = { title: "หมดช่วงทดลองใช้ · ระบบใบเสนอราคาและใบแจ้งหนี้" };
+export const metadata: Metadata = { title: `หมดช่วงทดลองใช้ · ${BRAND_TAGLINE}` };
 
 /** Shown after sign-in when the company's free trial (or plan) has ended. */
 async function ExpiredNotice() {
