@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { BRAND_NAME, BrandMark } from "@/components/brand";
+import { BRAND_NAME, BRAND_TAGLINE, BrandMark } from "@/components/brand";
 import { RoleNav } from "@/components/role-nav";
 import { SessionGuard } from "@/components/session-guard";
 import { SubscriptionBanner } from "@/components/subscription-banner";
@@ -16,7 +16,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <BrandMark className="size-11" />
             <div className="leading-tight">
               <p className="font-semibold">{BRAND_NAME}</p>
-              <p className="text-xs text-white/60">ใบเสนอราคา · ใบแจ้งหนี้</p>
+              <p className="text-xs text-white/60">{BRAND_TAGLINE}</p>
             </div>
           </div>
           <div className="lg:hidden">

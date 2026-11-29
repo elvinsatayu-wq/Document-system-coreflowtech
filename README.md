@@ -9,7 +9,7 @@
 
 1. **สร้างตาราง:** เปิด Supabase Dashboard → SQL Editor → New query → วางเนื้อหาไฟล์ `supabase/schema.sql` ทั้งไฟล์ → Run
 2. **ตั้งค่าการเชื่อมต่อ:** คัดลอก `.env.example` เป็น `.env.local` แล้วใส่ Project URL และ Publishable key
-   และ `FACEBOOK_PAGE_URL` (ลิงก์เพจที่ลูกค้าติดต่อเพื่อเปิดใช้งานหลังหมดช่วงทดลองใช้)
+   และ `FACEBOOK_PAGE_URL` (ลิงก์เพจที่ลูกค้าติดต่อเพื่อเปิดใช้งานหลังหมดช่วงทดลองใช้) และ `LINE_OA_URL` (LINE OA ที่ปุ่ม "ติดต่อเพื่อเปิดใช้งานจริง" บนแถบทดลองใช้ลิงก์ไป ไม่ใส่จะใช้ https://lin.ee/WyTpcis)
    (Project Settings → API) ใส่ URL โปรเจกต์โดยไม่ต้องมี `/rest/v1/`
 3. **รันแอป:**
 

@@ -2,6 +2,8 @@ import { formatMoney, formatMonth } from "@/lib/format";
 
 const PLOT_HEIGHT = 176;
 const TICK_COUNT = 4;
+/** The axis never tops out below this, so small or empty months don't draw a 0, 1, 2, 3, 4 scale. */
+const MIN_AXIS_MAX = 10_000;
 
 /** Rounds the top of the axis up to a clean 1, 2, 2.5 or 5 multiple of a power of ten. */
 function niceStep(max: number) {
@@ -16,7 +18,8 @@ function compact(value: number) {
 }
 
 export function MonthlySalesChart({ data }: { data: { month: string; sales: number }[] }) {
-  const step = niceStep(Math.max(...data.map((d) => d.sales)));
+  const hasSales = data.some((d) => d.sales > 0);
+  const step = niceStep(Math.max(MIN_AXIS_MAX, ...data.map((d) => d.sales)));
   const axisMax = step * TICK_COUNT;
   const ticks = Array.from({ length: TICK_COUNT + 1 }, (_, i) => i * step);
 
@@ -44,6 +47,11 @@ export function MonthlySalesChart({ data }: { data: { month: string; sales: numb
                 style={{ bottom: (tick / axisMax) * PLOT_HEIGHT }}
               />
             ))}
+            {!hasSales && (
+              <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">
+                ยังไม่มีข้อมูลยอดขายในช่วง 6 เดือนล่าสุด
+              </p>
+            )}
             <div className="absolute inset-0 flex">
               {data.map(({ month, sales }, index) => (
                 <div

@@ -1,21 +1,21 @@
 import { getCurrentUser } from "@/lib/auth";
 import { PayPackageButton } from "@/components/pay-package-button";
-import { FACEBOOK_PAGE_URL, PAYMENT_URL } from "@/lib/config";
+import { LINE_OA_URL, PAYMENT_URL } from "@/lib/config";
 import { expiredMessage, formatDateTime, TRIAL_DAYS } from "@/lib/subscription";
 
-/** Facebook page button, shared with the /expired page. */
+/** LINE Official Account button, shared with the /expired page. */
 export function ContactPageButton({ className = "", primary = true }: { className?: string; primary?: boolean }) {
   return (
     <a
-      href={FACEBOOK_PAGE_URL}
+      href={LINE_OA_URL}
       target="_blank"
       rel="noopener noreferrer"
       className={`btn ${primary ? "btn-primary" : ""} ${className}`}
     >
       <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden="true">
-        <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21z" />
+        <path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.6 1.1-.5 6-3.5 8.2-6.1C21.4 14.2 22 12.7 22 11c0-4.4-4.5-8-10-8z" />
       </svg>
-      ติดต่อทางเพจ Facebook
+      ติดต่อทาง LINE
     </a>
   );
 }
@@ -56,8 +56,8 @@ export async function SubscriptionBanner() {
         ทดลองใช้ฟรี {TRIAL_DAYS} วัน · เหลืออีก <span className="font-semibold">{subscription.daysLeft} วัน</span>
         <span className="opacity-75"> (ถึง {formatDateTime(subscription.trialEndsAt)})</span>
       </p>
-      <a href={FACEBOOK_PAGE_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline">
-        ติดต่อเพจเพื่อเปิดใช้งานจริง
+      <a href={LINE_OA_URL} target="_blank" rel="noopener noreferrer" className="font-medium underline">
+        ติดต่อเพื่อเปิดใช้งานจริง
       </a>
     </div>
   );
