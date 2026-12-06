@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "./lib/supabase/config";
 
-const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/auth/"];
+// /reset-password checks the session itself: a hash link (#access_token=...) only signs in
+// once the page runs in the browser, so it must not be sent to /login first.
+const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/reset-password", "/auth/"];
 
 /**
  * Keeps the Supabase session fresh (refreshes the auth cookies) and sends signed-out

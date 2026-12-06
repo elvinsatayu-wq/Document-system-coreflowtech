@@ -23,6 +23,22 @@ async function siteOrigin() {
   return `${proto}://${host}`;
 }
 
+/**
+ * window.location.origin sent by the form, used when it is the same site the request came to
+ * (so a forged value cannot point the link elsewhere); otherwise siteOrigin().
+ */
+async function formOrigin(value: FormDataEntryValue | null) {
+  try {
+    const url = new URL(String(value ?? ""));
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    if ((url.protocol === "https:" || url.protocol === "http:") && url.host === host) return url.origin;
+  } catch {
+    // Not a URL: fall through.
+  }
+  return siteOrigin();
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function authMessage(message: string) {
@@ -104,7 +120,7 @@ export async function requestPasswordReset(_prev: ActionState, form: FormData): 
   const values = { email };
   if (!email) return { error: "กรุณากรอกอีเมล", values };
 
-  const origin = await siteOrigin();
+  const origin = await formOrigin(form.get("origin"));
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,

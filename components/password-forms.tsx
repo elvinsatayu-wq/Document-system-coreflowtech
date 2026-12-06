@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { ErrorNote } from "@/components/ui";
 import { requestPasswordReset, updatePassword } from "@/lib/auth-actions";
+import { consumeAuthHash } from "@/lib/supabase/auth-hash";
+import { createClient } from "@/lib/supabase/client";
 import type { ActionState } from "@/lib/types";
 
 export function ForgotPasswordForm() {
@@ -22,8 +24,14 @@ export function ForgotPasswordForm() {
     );
   }
 
+  // The reset link comes back to the address this page is open on.
+  function submit(form: FormData) {
+    form.set("origin", window.location.origin);
+    return action(form);
+  }
+
   return (
-    <form action={action} className="grid gap-4">
+    <form action={submit} className="grid gap-4">
       <ErrorNote message={state.error} />
       <label className="grid gap-1">
         <span className="field-label">อีเมล</span>
@@ -47,9 +55,35 @@ export function ForgotPasswordForm() {
 const RESET_DONE_REDIRECT_MS = 3000;
 const LOGIN_AFTER_RESET = "/login?reset=1";
 
+/** The reset link's session: still being read, ready, or missing (link expired or already used). */
+type LinkState = "checking" | "ready" | "missing";
+
+/**
+ * Signs in from a hash link (#access_token=...&type=recovery) if there is one, then checks that
+ * there is a session, from that or from /auth/callback (?code= links).
+ */
+function useResetSession(): LinkState {
+  const [linkState, setLinkState] = useState<LinkState>("checking");
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const fromHash = await consumeAuthHash();
+      const ok = fromHash ? fromHash.ok : !!(await createClient().auth.getUser()).data.user;
+      if (active) setLinkState(ok ? "ready" : "missing");
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+  return linkState;
+}
+
+const EXPIRED_LINK = "ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอลิงก์เปลี่ยนรหัสผ่านใหม่";
+
 export function ResetPasswordForm() {
   const [state, action, pending] = useActionState<ActionState, FormData>(updatePassword, { error: null });
   const router = useRouter();
+  const linkState = useResetSession();
 
   useEffect(() => {
     if (!state.saved) return;
@@ -69,10 +103,29 @@ export function ResetPasswordForm() {
     );
   }
 
+  if (linkState === "checking") {
+    return (
+      <p role="status" className="text-sm text-muted">
+        กำลังตรวจสอบลิงก์…
+      </p>
+    );
+  }
+
+  if (linkState === "missing") {
+    return (
+      <div className="grid gap-3">
+        <ErrorNote message={EXPIRED_LINK} />
+        <Link href="/forgot-password" className="text-sm font-medium text-accent hover:underline">
+          ขอลิงก์เปลี่ยนรหัสผ่านใหม่
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <form action={action} className="grid gap-4">
       <ErrorNote message={state.error} />
-      {state.error?.startsWith("ลิงก์หมดอายุ") && (
+      {state.error === EXPIRED_LINK && (
         <Link href="/forgot-password" className="text-sm font-medium text-accent hover:underline">
           ขอลิงก์เปลี่ยนรหัสผ่านใหม่
         </Link>

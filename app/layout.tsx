@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import type { ReactNode } from "react";
+import { AuthHashHandler } from "@/components/auth-hash-handler";
 import { BRAND_TAGLINE } from "@/components/brand";
 import "./globals.css";
 
@@ -18,7 +19,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="th" className={`${plexThai.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <AuthHashHandler />
+        {children}
+      </body>
     </html>
   );
 }

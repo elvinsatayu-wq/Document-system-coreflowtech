@@ -5,8 +5,9 @@ import { ResetPasswordForm } from "@/components/password-forms";
 export const metadata: Metadata = { title: `ตั้งรหัสผ่านใหม่ · ${BRAND_TAGLINE}` };
 
 /**
- * Opened from the reset link: /auth/callback has already signed the user in, so this page
- * only sets the new password. Signed-out visitors are sent to /login by the proxy.
+ * Opened from the reset link: /auth/callback has signed the user in (?code= links), or the
+ * form signs in from the URL hash (#access_token=...&type=recovery). The form waits for that
+ * session before it shows, and offers a new link instead of /login when there is none.
  */
 export default function ResetPasswordPage() {
   return (
