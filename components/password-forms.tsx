@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect } from "react";
 import { ErrorNote } from "@/components/ui";
 import { requestPasswordReset, updatePassword } from "@/lib/auth-actions";
 import type { ActionState } from "@/lib/types";
@@ -42,8 +43,31 @@ export function ForgotPasswordForm() {
   );
 }
 
+/** After a new password is saved: how long the success message stays before going to /login. */
+const RESET_DONE_REDIRECT_MS = 3000;
+const LOGIN_AFTER_RESET = "/login?reset=1";
+
 export function ResetPasswordForm() {
   const [state, action, pending] = useActionState<ActionState, FormData>(updatePassword, { error: null });
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!state.saved) return;
+    const timer = setTimeout(() => router.replace(LOGIN_AFTER_RESET), RESET_DONE_REDIRECT_MS);
+    return () => clearTimeout(timer);
+  }, [state.saved, router]);
+
+  if (state.saved) {
+    return (
+      <div role="status" className="rounded-xl border border-accent/15 bg-accent-soft px-4 py-4 text-sm text-accent">
+        <p className="font-medium">เปลี่ยนรหัสผ่านเรียบร้อยแล้ว</p>
+        <p className="mt-1 text-accent/80">กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่ กำลังพาไปหน้าเข้าสู่ระบบ…</p>
+        <Link href={LOGIN_AFTER_RESET} replace className="mt-3 inline-block font-medium hover:underline">
+          ไปหน้าเข้าสู่ระบบ
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <form action={action} className="grid gap-4">

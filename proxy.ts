@@ -10,6 +10,17 @@ const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/auth/"];
  * action checks the user again (lib/auth.ts), and the database enforces the roles.
  */
 export async function proxy(request: NextRequest) {
+  // An email link that landed outside /auth/callback (Supabase falls back to the Site URL, e.g.
+  // `/?code=...`, when the redirect URL is not allowed): sign in there instead of losing the
+  // code on the way to /login.
+  const { pathname, searchParams } = request.nextUrl;
+  if ((searchParams.has("code") || searchParams.has("token_hash")) && !pathname.startsWith("/auth/")) {
+    const callback = new URL("/auth/callback", request.url);
+    searchParams.forEach((value, name) => callback.searchParams.set(name, value));
+    if (pathname !== "/" && !callback.searchParams.has("next")) callback.searchParams.set("next", pathname);
+    return NextResponse.redirect(callback);
+  }
+
   let response = NextResponse.next({ request });
   const { url, key } = supabaseConfig();
   const supabase = createServerClient(url, key, {

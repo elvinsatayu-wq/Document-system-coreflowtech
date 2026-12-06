@@ -6,6 +6,23 @@ import { subscriptionOf } from "./subscription";
 import { createClient } from "./supabase/server";
 import type { ActionState } from "./types";
 
+/**
+ * The site's public address, used in the links in Supabase emails. SITE_URL in .env.local
+ * (e.g. https://app.example.com) wins; otherwise the address the request came in on. The
+ * address must also be in Supabase: Authentication -> URL Configuration -> Redirect URLs.
+ */
+async function siteOrigin() {
+  const fromEnv = process.env.SITE_URL?.trim().replace(/\/+$/, "");
+  if (fromEnv) return fromEnv;
+  const h = await headers();
+  const origin = h.get("origin");
+  if (origin && origin !== "null") return origin;
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  if (!host) return "http://localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function authMessage(message: string) {
@@ -66,7 +83,7 @@ export async function register(_prev: ActionState, form: FormData): Promise<Acti
   if (password.length < 6) return { error: "รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร", values };
   if (password !== String(form.get("confirm") ?? "")) return { error: "รหัสผ่านทั้งสองช่องไม่ตรงกัน", values };
 
-  const origin = (await headers()).get("origin") ?? "http://localhost:3000";
+  const origin = await siteOrigin();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -87,7 +104,7 @@ export async function requestPasswordReset(_prev: ActionState, form: FormData): 
   const values = { email };
   if (!email) return { error: "กรุณากรอกอีเมล", values };
 
-  const origin = (await headers()).get("origin") ?? "http://localhost:3000";
+  const origin = await siteOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,
@@ -97,7 +114,7 @@ export async function requestPasswordReset(_prev: ActionState, form: FormData): 
   return { error: null, saved: true, values };
 }
 
-/** Sets a new password for the signed-in user (the session comes from the reset link). */
+/** Sets a new password for the signed-in user (the session comes from the reset link), then signs out. */
 export async function updatePassword(_prev: ActionState, form: FormData): Promise<ActionState> {
   const password = String(form.get("password") ?? "");
   if (password.length < 6) return { error: "รหัสผ่านต้องยาวอย่างน้อย 6 ตัวอักษร" };
@@ -112,7 +129,11 @@ export async function updatePassword(_prev: ActionState, form: FormData): Promis
     if (/password should be at least|rate limit/i.test(error.message)) return { error: authMessage(error.message) };
     return { error: `เปลี่ยนรหัสผ่านไม่สำเร็จ: ${error.message}` };
   }
-  redirect("/");
+  // The reset link's session ends here, on every device: the form shows the result, then
+  // sends the user to /login to sign in with the new password.
+  const { error: signOutError } = await supabase.auth.signOut({ scope: "global" });
+  if (signOutError) console.error("signOut after password reset failed", signOutError);
+  return { error: null, saved: true };
 }
 
 export async function logout() {

@@ -19,7 +19,15 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 /** After this device was signed out because the account signed in on another one. */
 async function SignedOutNotice({ searchParams }: { searchParams: SearchParams }) {
-  if ((await searchParams).reason !== SIGNED_IN_ELSEWHERE) return null;
+  const params = await searchParams;
+  if (params.reset === "1") {
+    return (
+      <p role="status" className="mb-6 rounded-lg border border-accent/15 bg-accent-soft px-3 py-2.5 text-sm text-accent">
+        เปลี่ยนรหัสผ่านเรียบร้อยแล้ว เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย
+      </p>
+    );
+  }
+  if (params.reason !== SIGNED_IN_ELSEWHERE) return null;
   return (
     <p role="alert" className="mb-6 rounded-lg border border-warn/25 bg-warn-soft px-3 py-2.5 text-sm text-warn">
       <span className="font-semibold">{SIGNED_IN_ELSEWHERE_MESSAGE}</span>
