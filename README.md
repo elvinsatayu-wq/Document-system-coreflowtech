@@ -38,7 +38,8 @@
 > ลิงก์จะพากลับมาที่ `/auth/callback` ถ้าเปิดลิงก์แล้วไม่เข้าระบบ ให้เพิ่ม `http://localhost:3000/**`
 > ใน Authentication → URL Configuration → Redirect URLs (หรือปิด Confirm email ถ้าใช้กันภายใน)
 >
-> **ขึ้นระบบจริง:** ตั้ง `SITE_URL` ใน `.env.local` (หรือ env ของโฮสต์) เป็นโดเมนจริง เช่น `https://app.example.com`
+> **ขึ้นระบบจริง:** ตั้ง `SITE_URL` (หรือ `NEXT_PUBLIC_SITE_URL`) ใน `.env.local` (หรือ env ของโฮสต์) เป็นโดเมนจริง เช่น `https://app.example.com`
+> ทุก redirect ฝั่ง server และลิงก์ในอีเมลใช้ค่านี้ (ไม่ใช้ `request.url` ซึ่งบนโฮสต์อย่าง Render จะเป็น `localhost:10000`)
 > แล้วตั้ง Site URL ใน Supabase เป็นโดเมนเดียวกัน และเพิ่ม `https://app.example.com/**` ใน Redirect URLs
 > ลิงก์รีเซ็ตรหัสผ่านจะพาไป `/auth/callback?next=/reset-password` → หน้าตั้งรหัสผ่านใหม่ → แจ้งผล → หน้าเข้าสู่ระบบ
 > (ลิงก์แบบ PKCE ต้องเปิดในเบราว์เซอร์เดียวกับที่กดขอลิงก์)

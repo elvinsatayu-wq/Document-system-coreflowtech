@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { siteUrlFor } from "./lib/site-url";
 import { supabaseConfig } from "./lib/supabase/config";
 
 // /reset-password checks the session itself: a hash link (#access_token=...) only signs in
@@ -17,7 +18,7 @@ export async function proxy(request: NextRequest) {
   // code on the way to /login.
   const { pathname, searchParams } = request.nextUrl;
   if ((searchParams.has("code") || searchParams.has("token_hash")) && !pathname.startsWith("/auth/")) {
-    const callback = new URL("/auth/callback", request.url);
+    const callback = siteUrlFor(request.headers, "/auth/callback");
     searchParams.forEach((value, name) => callback.searchParams.set(name, value));
     if (pathname !== "/" && !callback.searchParams.has("next")) callback.searchParams.set("next", pathname);
     return NextResponse.redirect(callback);
@@ -42,7 +43,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   if (!data?.claims && !PUBLIC_PATHS.some((p) => path === p || path.startsWith(p))) {
-    const login = NextResponse.redirect(new URL("/login", request.url));
+    const login = NextResponse.redirect(siteUrlFor(request.headers, "/login"));
     response.cookies.getAll().forEach((cookie) => login.cookies.set(cookie));
     return login;
   }

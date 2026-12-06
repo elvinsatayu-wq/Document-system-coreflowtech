@@ -2,41 +2,17 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { siteUrl } from "./site-url";
 import { subscriptionOf } from "./subscription";
 import { createClient } from "./supabase/server";
 import type { ActionState } from "./types";
 
 /**
- * The site's public address, used in the links in Supabase emails. SITE_URL in .env.local
- * (e.g. https://app.example.com) wins; otherwise the address the request came in on. The
- * address must also be in Supabase: Authentication -> URL Configuration -> Redirect URLs.
+ * The site's public address for the links in Supabase emails (lib/site-url.ts). It must also be
+ * in Supabase: Authentication -> URL Configuration -> Redirect URLs.
  */
 async function siteOrigin() {
-  const fromEnv = process.env.SITE_URL?.trim().replace(/\/+$/, "");
-  if (fromEnv) return fromEnv;
-  const h = await headers();
-  const origin = h.get("origin");
-  if (origin && origin !== "null") return origin;
-  const host = h.get("x-forwarded-host") ?? h.get("host");
-  if (!host) return "http://localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
-}
-
-/**
- * window.location.origin sent by the form, used when it is the same site the request came to
- * (so a forged value cannot point the link elsewhere); otherwise siteOrigin().
- */
-async function formOrigin(value: FormDataEntryValue | null) {
-  try {
-    const url = new URL(String(value ?? ""));
-    const h = await headers();
-    const host = h.get("x-forwarded-host") ?? h.get("host");
-    if ((url.protocol === "https:" || url.protocol === "http:") && url.host === host) return url.origin;
-  } catch {
-    // Not a URL: fall through.
-  }
-  return siteOrigin();
+  return siteUrl(await headers());
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,7 +96,7 @@ export async function requestPasswordReset(_prev: ActionState, form: FormData): 
   const values = { email };
   if (!email) return { error: "กรุณากรอกอีเมล", values };
 
-  const origin = await formOrigin(form.get("origin"));
+  const origin = await siteOrigin();
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${origin}/auth/callback?next=/reset-password`,

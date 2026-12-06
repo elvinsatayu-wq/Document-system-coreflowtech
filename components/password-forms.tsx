@@ -24,14 +24,8 @@ export function ForgotPasswordForm() {
     );
   }
 
-  // The reset link comes back to the address this page is open on.
-  function submit(form: FormData) {
-    form.set("origin", window.location.origin);
-    return action(form);
-  }
-
   return (
-    <form action={submit} className="grid gap-4">
+    <form action={action} className="grid gap-4">
       <ErrorNote message={state.error} />
       <label className="grid gap-1">
         <span className="field-label">อีเมล</span>

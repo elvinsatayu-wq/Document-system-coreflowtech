@@ -5,6 +5,7 @@
 // `/?code=` links here).
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { siteUrlFor } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
 const RESET_PASSWORD = "/reset-password";
@@ -43,9 +44,9 @@ export async function GET(request: NextRequest) {
       const { data } = await supabase.auth.getClaims();
       if (isRecovery(data?.claims?.amr)) next = RESET_PASSWORD;
     }
-    return NextResponse.redirect(new URL(next, request.url));
+    return NextResponse.redirect(siteUrlFor(request.headers, next));
   }
 
   const failed = next === RESET_PASSWORD || type === "recovery" ? "/forgot-password?expired=1" : "/login?confirm=failed";
-  return NextResponse.redirect(new URL(failed, request.url));
+  return NextResponse.redirect(siteUrlFor(request.headers, failed));
 }
